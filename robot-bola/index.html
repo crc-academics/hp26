@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kontrol Robot Bola - Code and Robo Champs</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --line: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --green: #047857;
+      --orange: #c2410c;
+      --orange-dark: #9a3412;
+      --red-text: #fca5a5;
+      --focus: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    main { width: 100%; max-width: 760px; display: grid; gap: 16px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .conn { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+    .status { font-size: 1.05rem; line-height: 1.4; }
+    .status strong { display: block; font-size: 1.2rem; }
+    .status[data-state="on"] strong { color: #6ee7b7; }
+    .status[data-state="error"] strong { color: var(--red-text); }
+    .name-field { display: grid; gap: 6px; margin-bottom: 16px; }
+    .name-field label { font-weight: 700; font-size: 1.05rem; }
+    .name-field .hint { color: var(--muted); font-size: 0.95rem; }
+    .name-field input {
+      font: inherit;
+      font-size: 1.5rem;
+      letter-spacing: 0.15em;
+      text-transform: lowercase;
+      width: 12ch;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--line);
+      background: #0f172a;
+      color: #fff;
+    }
+    .name-field input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .name-field input:disabled { opacity: 0.6; }
+    .name-field input::placeholder { color: #94a3b8; }
+    .name-field input[aria-invalid="true"] { border-color: var(--red-text); }
+    button {
+      font: inherit;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-connect { background: var(--blue); padding: 14px 22px; font-size: 1.1rem; font-weight: 700; }
+    .btn-connect:hover:not(:disabled) { background: var(--blue-dark); }
+    .btn-connect.connected { background: var(--green); }
+    .help { margin: 12px 0 0; padding-left: 20px; color: var(--muted); line-height: 1.6; }
+    .help[hidden] { display: none; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .play { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; }
+    .pad {
+      display: grid;
+      grid-template-columns: repeat(3, 84px);
+      grid-template-rows: repeat(3, 84px);
+      gap: 10px;
+    }
+    .dir {
+      background: #334155;
+      font-size: 2rem;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .dir:hover:not(:disabled) { background: #475569; }
+    .dir.active { background: var(--blue); }
+    .dir .key { position: absolute; bottom: 5px; font-size: 0.7rem; color: var(--muted); }
+    .dir.active .key { color: #fff; }
+    .up { grid-column: 2; grid-row: 1; }
+    .left { grid-column: 1; grid-row: 2; }
+    .stop { grid-column: 2; grid-row: 2; font-size: 1rem; font-weight: 700; background: #7f1d1d; }
+    .stop:hover:not(:disabled) { background: #991b1b; }
+    .right { grid-column: 3; grid-row: 2; }
+    .down { grid-column: 2; grid-row: 3; }
+    .kick-area { display: grid; gap: 10px; }
+    .btn-kick {
+      background: var(--orange);
+      min-height: 150px;
+      font-size: 1.8rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      gap: 4px;
+    }
+    .btn-kick:hover:not(:disabled) { background: var(--orange-dark); }
+    .btn-kick.active { background: #fbbf24; color: #1f2937; }
+    .btn-kick .key { font-size: 0.95rem; font-weight: 600; }
+    .log { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+    .log b { color: #fff; }
+    .keys { margin: 0; color: var(--muted); line-height: 1.7; }
+    kbd {
+      background: #0f172a;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1px 7px;
+      color: #fff;
+      font-family: inherit;
+    }
+    @media (max-width: 560px) {
+      .play { grid-template-columns: 1fr; justify-items: center; }
+      .kick-area { width: 100%; }
+      .pad { grid-template-columns: repeat(3, 76px); grid-template-rows: repeat(3, 76px); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      button { transition: background-color 0.12s; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Kontrol Robot Bola</h1>
+
+    <section class="card" aria-labelledby="conn-title">
+      <h2 id="conn-title" class="visually-hidden">Koneksi</h2>
+      <div class="name-field">
+        <label for="robot-name">Nama robot kamu</label>
+        <span class="hint" id="robot-name-hint">Nyalakan robot. Nama 5 huruf muncul di layar micro:bit (tekan A untuk melihat lagi).</span>
+        <input id="robot-name" type="text" inputmode="latin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="zivev" aria-describedby="robot-name-hint">
+      </div>
+      <div class="conn">
+        <div class="status" id="status" data-state="off" role="status" aria-live="polite">
+          <strong id="status-title">Belum tersambung</strong>
+          <span id="status-detail">Ketik nama robot, lalu klik Sambungkan Robot.</span>
+        </div>
+        <button type="button" class="btn-connect" id="btn-connect">Sambungkan Robot</button>
+      </div>
+      <ol class="help" id="help" hidden>
+        <li>Pakai Chrome atau Edge, dan Bluetooth laptop harus menyala.</li>
+        <li>Robot harus menyala dan micro:bit menampilkan tanda centang.</li>
+        <li>Cek nama robot: tekan tombol A di micro:bit, lalu samakan dengan yang kamu ketik.</li>
+        <li>Kalau nama robot tidak muncul: di MakeCode, buka ikon gerigi → Project Settings → pilih <em>No Pairing Required</em> → Save, lalu flash ulang.</li>
+      </ol>
+    </section>
+
+    <section class="card play" aria-label="Tombol kendali">
+      <div class="pad">
+        <button type="button" class="dir up" data-cmd="MAJU" aria-label="Maju" disabled>▲<span class="key">↑ / W</span></button>
+        <button type="button" class="dir left" data-cmd="KIRI" aria-label="Belok kiri" disabled>◀<span class="key">← / A</span></button>
+        <button type="button" class="dir stop" id="btn-stop" aria-label="Berhenti" disabled>STOP</button>
+        <button type="button" class="dir right" data-cmd="KANAN" aria-label="Belok kanan" disabled>▶<span class="key">→ / D</span></button>
+        <button type="button" class="dir down" data-cmd="MUNDUR" aria-label="Mundur" disabled>▼<span class="key">↓ / S</span></button>
+      </div>
+      <div class="kick-area">
+        <button type="button" class="btn-kick" id="btn-kick" disabled>TENDANG!<span class="key">Spasi</span></button>
+        <p class="log" aria-live="off">Terkirim: <b id="last-cmd">belum ada</b></p>
+      </div>
+    </section>
+
+    <section class="card">
+      <p class="keys">
+        Tahan <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> (atau <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>) supaya robot jalan. Lepas tombolnya, robot berhenti.<br>
+        Tekan <kbd>Spasi</kbd> untuk menendang.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const UART_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const UART_RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"; // laptop menulis ke sini
+
+    const statusBox = document.getElementById("status");
+    const statusTitle = document.getElementById("status-title");
+    const statusDetail = document.getElementById("status-detail");
+    const help = document.getElementById("help");
+    const btnConnect = document.getElementById("btn-connect");
+    const btnKick = document.getElementById("btn-kick");
+    const btnStop = document.getElementById("btn-stop");
+    const lastCmd = document.getElementById("last-cmd");
+    const dirButtons = Array.from(document.querySelectorAll(".dir[data-cmd]"));
+    const allControls = [...dirButtons, btnStop, btnKick];
+
+    let device = null;
+    let rxChar = null;
+    let userDisconnect = false;
+
+    // Nama robot: diketik anak, atau dari link ?robot=zivev, atau diingat browser.
+    // Jendela pilih Bluetooth hanya menampilkan robot dengan nama itu.
+    const nameInput = document.getElementById("robot-name");
+    const NAME_RE = /^[a-z]{5}$/;
+    const fromLink = (new URLSearchParams(location.search).get("robot") || "").trim().toLowerCase();
+    let saved = "";
+    try { saved = localStorage.getItem("robotBolaName") || ""; } catch (e) {}
+    nameInput.value = NAME_RE.test(fromLink) ? fromLink : (NAME_RE.test(saved) ? saved : "");
+    nameInput.addEventListener("input", () => {
+      nameInput.value = nameInput.value.toLowerCase().replace(/[^a-z]/g, "").slice(0, 5);
+      nameInput.removeAttribute("aria-invalid");
+    });
+    nameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); btnConnect.click(); }
+    });
+
+    function setStatus(state, title, detail) {
+      statusBox.dataset.state = state;
+      statusTitle.textContent = title;
+      statusDetail.textContent = detail;
+    }
+
+    function setControlsEnabled(on) {
+      allControls.forEach(b => { b.disabled = !on; });
+    }
+
+    // ---------- Kirim perintah: antrean satu per satu ----------
+    // Perintah jalan yang belum terkirim boleh ditimpa perintah jalan terbaru,
+    // tapi TENDANG tidak pernah dibuang.
+    const queue = [];
+    let sending = false;
+    let lastDrive = "STOP";
+
+    function enqueue(cmd) {
+      if (!rxChar) return;
+      const isDrive = cmd !== "TENDANG";
+      if (isDrive) {
+        if (cmd === lastDrive) return;
+        lastDrive = cmd;
+        const last = queue[queue.length - 1];
+        if (last && last !== "TENDANG") queue.pop();
+      }
+      queue.push(cmd);
+      flush();
+    }
+
+    async function flush() {
+      if (sending) return;
+      sending = true;
+      while (queue.length && rxChar) {
+        const cmd = queue.shift();
+        const data = new TextEncoder().encode(cmd + "\n");
+        try {
+          if (rxChar.writeValueWithoutResponse) await rxChar.writeValueWithoutResponse(data);
+          else await rxChar.writeValue(data);
+          lastCmd.textContent = cmd;
+        } catch (err) {
+          console.error("Gagal kirim", cmd, err);
+          lastCmd.textContent = cmd + " (gagal terkirim)";
+        }
+      }
+      sending = false;
+    }
+
+    // ---------- Koneksi Bluetooth ----------
+    async function connect() {
+      if (!navigator.bluetooth) {
+        setStatus("error", "Browser ini tidak bisa Bluetooth", "Buka halaman ini di Chrome atau Edge (Windows atau Mac).");
+        help.hidden = false;
+        return;
+      }
+      const robotName = nameInput.value.trim().toLowerCase();
+      if (!NAME_RE.test(robotName)) {
+        nameInput.setAttribute("aria-invalid", "true");
+        nameInput.focus();
+        setStatus("error", "Nama robot belum benar", "Ketik 5 huruf yang muncul di layar micro:bit, misalnya zivev.");
+        return;
+      }
+      btnConnect.disabled = true;
+      nameInput.disabled = true;
+      setStatus("off", "Mencari robot " + robotName + "...", "Pilih robot di jendela yang muncul, lalu klik Pair.");
+      try {
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: "BBC micro:bit [" + robotName + "]" }],
+          optionalServices: [UART_SERVICE]
+        });
+        device.addEventListener("gattserverdisconnected", onDisconnected);
+        setStatus("off", "Menyambungkan...", device.name || "micro:bit");
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(UART_SERVICE);
+        rxChar = await service.getCharacteristic(UART_RX);
+        lastDrive = "STOP";
+        try { localStorage.setItem("robotBolaName", robotName); } catch (e) {}
+        setStatus("on", "Tersambung", "Robot: " + robotName);
+        btnConnect.textContent = "Putuskan";
+        btnConnect.classList.add("connected");
+        help.hidden = true;
+        setControlsEnabled(true);
+      } catch (err) {
+        console.error(err);
+        rxChar = null;
+        if (err && err.name === "NotFoundError") {
+          setStatus("off", "Robot " + robotName + " belum tersambung", "Robot tidak ketemu atau jendela ditutup. Cek nama dan pastikan robot menyala, lalu coba lagi.");
+        } else {
+          setStatus("error", "Gagal menyambung", "Cek daftar di bawah, lalu coba lagi.");
+        }
+        help.hidden = false;
+        nameInput.disabled = false;
+      } finally {
+        btnConnect.disabled = false;
+      }
+    }
+
+    function onDisconnected() {
+      rxChar = null;
+      queue.length = 0;
+      setControlsEnabled(false);
+      releaseAll();
+      btnConnect.textContent = "Sambungkan Robot";
+      btnConnect.classList.remove("connected");
+      nameInput.disabled = false;
+      if (userDisconnect) {
+        userDisconnect = false;
+        setStatus("off", "Sudah diputus", "Klik Sambungkan Robot untuk menyambung lagi.");
+      } else {
+        setStatus("error", "Sambungan putus", "Robot berhenti sendiri. Dekatkan laptop ke robot, lalu klik Sambungkan Robot.");
+      }
+    }
+
+    btnConnect.addEventListener("click", () => {
+      if (device && device.gatt && device.gatt.connected) {
+        userDisconnect = true;
+        enqueue("STOP");
+        setTimeout(() => device.gatt.disconnect(), 150);
+      } else {
+        connect();
+      }
+    });
+
+    // ---------- Arah: tombol keyboard dan tombol layar ----------
+    const KEY_TO_CMD = {
+      ArrowUp: "MAJU", w: "MAJU", W: "MAJU",
+      ArrowDown: "MUNDUR", s: "MUNDUR", S: "MUNDUR",
+      ArrowLeft: "KIRI", a: "KIRI", A: "KIRI",
+      ArrowRight: "KANAN", d: "KANAN", D: "KANAN"
+    };
+    const held = []; // urutan arah yang sedang ditahan, terakhir = yang dipakai
+
+    function hold(cmd) {
+      const i = held.indexOf(cmd);
+      if (i !== -1) held.splice(i, 1);
+      held.push(cmd);
+      updateDrive();
+    }
+    function release(cmd) {
+      const i = held.indexOf(cmd);
+      if (i !== -1) held.splice(i, 1);
+      updateDrive();
+    }
+    function releaseAll() {
+      held.length = 0;
+      dirButtons.forEach(b => b.classList.remove("active"));
+      lastDrive = "STOP";
+    }
+    function updateDrive() {
+      const cmd = held.length ? held[held.length - 1] : "STOP";
+      dirButtons.forEach(b => b.classList.toggle("active", b.dataset.cmd === cmd));
+      enqueue(cmd);
+    }
+
+    function kick() {
+      if (!rxChar) return;
+      enqueue("TENDANG");
+      btnKick.classList.add("active");
+      setTimeout(() => btnKick.classList.remove("active"), 250);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!rxChar) return;
+      const cmd = KEY_TO_CMD[e.key];
+      if (cmd) {
+        e.preventDefault();
+        if (!e.repeat) hold(cmd);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        if (!e.repeat) kick();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      const cmd = KEY_TO_CMD[e.key];
+      if (cmd) {
+        e.preventDefault();
+        release(cmd);
+      }
+    });
+    // Kalau jendela kehilangan fokus (pindah tab), robot berhenti
+    window.addEventListener("blur", () => {
+      if (held.length) { held.length = 0; updateDrive(); }
+    });
+
+    // Tombol layar: tahan = jalan. Klik singkat tetap jalan sekitar 0,7 detik.
+    dirButtons.forEach(btn => {
+      const cmd = btn.dataset.cmd;
+      let downAt = 0;
+      let timer = null;
+      btn.addEventListener("pointerdown", (e) => {
+        if (btn.disabled) return;
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        downAt = Date.now();
+        clearTimeout(timer);
+        hold(cmd);
+      });
+      const end = () => {
+        if (!downAt) return;
+        const elapsed = Date.now() - downAt;
+        downAt = 0;
+        if (elapsed < 350) {
+          timer = setTimeout(() => release(cmd), 700 - elapsed);
+        } else {
+          release(cmd);
+        }
+      };
+      btn.addEventListener("pointerup", end);
+      btn.addEventListener("pointercancel", end);
+      // Enter pada tombol yang sedang difokus: jalan sebentar
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.repeat) {
+          e.preventDefault();
+          hold(cmd);
+          setTimeout(() => release(cmd), 700);
+        }
+      });
+    });
+
+    btnStop.addEventListener("click", () => {
+      held.length = 0;
+      updateDrive();
+    });
+    btnKick.addEventListener("click", (e) => {
+      // Spasi sudah ditangani di keydown; klik di sini datang dari mouse atau Enter
+      kick();
+    });
+  </script>
+</body>
+</html>
